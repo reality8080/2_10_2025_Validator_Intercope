@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #f0f2f5;
+        }
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+        h2 {
+            text-align: center;
+            color: #1a73e8;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+        input {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        input:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 5px rgba(26, 115, 232, 0.3);
+        }
+        .error {
+            color: red;
+            font-size: 0.85rem;
+            margin-top: 0.25rem;
+            display: none;
+        }
+        button {
+            width: 100%;
+            padding: 0.75rem;
+            background: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+        button:hover {
+            background: #1557b0;
+        }
+        .register-link {
+            text-align: center;
+            margin-top: 1rem;
+        }
+        .register-link a {
+            color: #1a73e8;
+            text-decoration: none;
+        }
+        .register-link a:hover {
+            text-decoration: underline;
+        }
+        .alert {
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border-radius: 4px;
+            display: none;
+        }
+        .alert-success {
+            background: #e6f4ea;
+            color: #2e7d32;
+        }
+        .alert-error {
+            background: #fce4e4;
+            color: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Login</h2>
+    <div id="alert" class="alert"></div>
+    <div class="form-group">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" placeholder="Enter your email" required>
+        <div id="email-error" class="error"></div>
+    </div>
+    <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="Enter your password" required>
+        <div id="password-error" class="error"></div>
+    </div>
+    <button onclick="login()">Login</button>
+    <div class="register-link">
+        Don't have an account? <a href="register.html">Register</a>
+    </div>
+</div>
+
+<script>
+    async function login() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const alert = document.getElementById('alert');
+        const emailError = document.getElementById('email-error');
+        const passwordError = document.getElementById('password-error');
+
+        // Reset errors
+        emailError.style.display = 'none';
+        passwordError.style.display = 'none';
+        alert.style.display = 'none';
+
+        // Client-side validation
+        let hasError = false;
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            emailError.textContent = 'Please enter a valid email';
+            emailError.style.display = 'block';
+            hasError = true;
+        }
+        if (!password) {
+            passwordError.textContent = 'Password is required';
+            passwordError.style.display = 'block';
+            hasError = true;
+        }
+
+        if (hasError) return;
+
+        try {
+            const response = await fetch('/api/users/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    username: email, // Backend expects 'username' but it's actually email
+                    password: password
+                })
+            });
+
+            if (response.ok) {
+                alert.className = 'alert alert-success';
+                alert.textContent = 'Login successful! Redirecting...';
+                alert.style.display = 'block';
+                setTimeout(() => {
+                    window.location.href = 'users.html'; // Redirect to users page or dashboard
+                }, 2000);
+            } else {
+                alert.className = 'alert alert-error';
+                alert.textContent = 'Invalid email or password';
+                alert.style.display = 'block';
+            }
+        } catch (error) {
+            alert.className = 'alert alert-error';
+            alert.textContent = 'An error occurred. Please try again.';
+            alert.style.display = 'block';
+        }
+    }
+</script>
+</body>
+</html>

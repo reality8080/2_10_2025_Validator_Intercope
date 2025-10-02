@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CK App - Users</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background-color: #f0f2f5;
+        }
+        .navbar {
+            background: #1a73e8;
+            padding: 1rem;
+        }
+        .navbar a {
+            color: white;
+            margin-right: 1rem;
+            text-decoration: none;
+            font-size: 1rem;
+        }
+        .navbar a:hover {
+            text-decoration: underline;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+        h2 {
+            color: #1a73e8;
+        }
+        .add-user-btn {
+            background: #1a73e8;
+            color: white;
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-bottom: 1rem;
+        }
+        .add-user-btn:hover {
+            background: #1557b0;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #f5f5f5;
+        }
+        .actions button {
+            margin-right: 0.5rem;
+            padding: 0.5rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .actions .edit {
+            background: #1a73e8;
+            color: white;
+        }
+        .actions .edit:hover {
+            background: #1557b0;
+        }
+        .actions .delete {
+            background: #d32f2f;
+            color: white;
+        }
+        .actions .delete:hover {
+            background: #b71c1c;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            width: 100%;
+            max-width: 400px;
+        }
+        .modal-content h3 {
+            margin-top: 0;
+            color: #1a73e8;
+        }
+        .form-group {
+            margin-bottom: 1rem;
+        }
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+        input, select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #1a73e8;
+            box-shadow: 0 0 5px rgba(26, 115, 232, 0.3);
+        }
+        .error {
+            color: red;
+            font-size: 0.85rem;
+            margin-top: 0.25rem;
+            display: none;
+        }
+        .modal-buttons button {
+            padding: 0.75rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 0.5rem;
+        }
+        .modal-buttons .save {
+            background: #1a73e8;
+            color: white;
+        }
+        .modal-buttons .save:hover {
+            background: #1557b0;
+        }
+        .modal-buttons .close {
+            background: #ddd;
+            color: #333;
+        }
+        .modal-buttons .close:hover {
+            background: #ccc;
+        }
+        .alert {
+            padding: 0.75rem;
+            margin-bottom: 1rem;
+            border-radius: 4px;
+            display: none;
+        }
+        .alert-success {
+            background: #e6f4ea;
+            color: #2e7d32;
+        }
+        .alert-error {
+            background: #fce4e4;
+            color: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+<div class="navbar">
+    <a href="products.html">Products</a>
+    <a href="orders.html">Orders</a>
+    <a href="users.html">Users</a>
+</div>
+<div class="container">
+    <h2>User List</h2>
+    <button class="add-user-btn" onclick="openModal()">Add New User</button>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Email</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody id="userTableBody"></tbody>
+    </table>
+</div>
+
+<div id="userModal" class="modal">
+    <div class="modal-content">
+        <h3 id="modalTitle">Add New User</h3>
+        <div id="modalAlert" class="alert"></div>
+        <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" placeholder="Enter email" required>
+            <div id="email-error" class="error"></div>
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="Enter password" required>
+            <div id="password-error" class="error"></div>
+        </div>
+        <div class="form-group">
+            <label for="role">Role</label>
+            <select id="role" required>
+                <option value="CUSTOMER">Customer</option>
+                <option value="STAFF">Staff</option>
+                <option value="ADMIN">Admin</option>
+            </select>
+            <div id="role-error" class="error"></div>
+        </div>
+        <div class="modal-buttons">
+            <button class="close" onclick="closeModal()">Close</button>
+            <button class="save" onclick="saveUser()">Save</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentUserId = null;
+
+    async function loadUsers() {
+        try {
+            // Giả sử có endpoint để lấy danh sách người dùng, nếu không thì cần gọi nhiều lần /api/users/{userId}
+            // Ở đây tôi giả định bạn có endpoint /api/users để lấy tất cả
+            const response = await fetch('/api/users', {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+            if (response.ok) {
+                const users = await response.json();
+                const tableBody = document.getElementById('userTableBody');
+                tableBody.innerHTML = '';
+                users.forEach(user => {
+                    tableBody.innerHTML += `
+                            <tr>
+                                <td>${user.userId}</td>
+                                <td>${user.email}</td>
+                                <td class="actions">
+                                    <button class="edit" onclick="editUser('${user.userId}')">Edit</button>
+                                    <button class="delete" onclick="deleteUser('${user.userId}')">Delete</button>
+                                </td>
+                            </tr>
+                        `;
+                });
+            } else {
+                alert('Failed to load users');
+            }
+        } catch (error) {
+            alert('An error occurred while loading users');
+        }
+    }
+
+    function openModal(userId = null) {
+        currentUserId = userId;
+        document.getElementById('modalTitle').textContent = userId ? 'Edit User' : 'Add New User';
+        document.getElementById('email').value = '';
+        document.getElementById('password').value = '';
+        document.getElementById('role').value = 'CUSTOMER';
+        document.getElementById('email-error').style.display = 'none';
+        document.getElementById('password-error').style.display = 'none';
+        document.getElementById('role-error').style.display = 'none';
+        document.getElementById('modalAlert').style.display = 'none';
+        document.getElementById('userModal').style.display = 'flex';
+
+        if (userId) {
+            fetch(`/api/users/${userId}`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            }).then(response => response.json())
+                .then(user => {
+                    document.getElementById('email').value = user.email;
+                    document.getElementById('role').value = user.role;
+                    document.getElementById('password').placeholder = 'Enter new password (optional)';
+                });
+        }
+    }
+
+    function closeModal() {
+        document.getElementById('userModal').style.display = 'none';
+    }
+
+    async function saveUser() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const role = document.getElementById('role').value;
+        const modalAlert = document.getElementById('modalAlert');
+        const emailError = document.getElementById('email-error');
+        const passwordError = document.getElementById('password-error');
+        const roleError = document.getElementById('role-error');
+
+        // Reset errors
+        emailError.style.display = 'none';
+        passwordError.style.display = 'none';
+        roleError.style.display = 'none';
+        modalAlert.style.display = 'none';
+
+        // Client-side validation
+        let hasError = false;
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            emailError.textContent = 'Please enter a valid email';
+            emailError.style.display = 'block';
+            hasError = true;
+        }
+        if (!currentUserId && (!password || password.length < 6)) {
+            passwordError.textContent = 'Password must be at least 6 characters';
+            passwordError.style.display = 'block';
+            hasError = true;
+        }
+        if (!['CUSTOMER', 'STAFF', 'ADMIN'].includes(role)) {
+            roleError.textContent = 'Invalid role';
+            roleError.style.display = 'block';
+            hasError = true;
+        }
+
+        if (hasError) return;
+
+        try {
+            const url = currentUserId ? `/api/users/${currentUserId}` : '/api/users';
+            const method = currentUserId ? 'PUT' : 'POST';
+            const body = {
+                email: email,
+                role: role
+            };
+            if (password) body.password = password;
+
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(body)
+            });
+
+            if (response.ok) {
+                modalAlert.className = 'alert alert-success';
+                modalAlert.textContent = currentUserId ? 'User updated successfully!' : 'User created successfully!';
+                modalAlert.style.display = 'block';
+                closeModal();
+                loadUsers();
+            } else {
+                const error = await response.json();
+                modalAlert.className = 'alert alert-error';
+                modalAlert.textContent = error.message || 'Operation failed';
+                modalAlert.style.display = 'block';
+            }
+        } catch (error) {
+            modalAlert.className = 'alert alert-error';
+            modalAlert.textContent = 'An error occurred. Please try again.';
+            modalAlert.style.display = 'block';
+        }
+    }
+
+    async function deleteUser(userId) {
+        if (!confirm('Are you sure you want to delete this user?')) return;
+
+        try {
+            const response = await fetch(`/api/users/${userId}`, {
+                method: 'DELETE',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            });
+
+            if (response.ok) {
+                alert('User deleted successfully!');
+                loadUsers();
+            } else {
+                alert('Failed to delete user');
+            }
+        } catch (error) {
+            alert('An error occurred while deleting user');
+        }
+    }
+
+    function editUser(userId) {
+        openModal(userId);
+    }
+
+    // Load users on page load
+    window.onload = loadUsers;
+</script>
+</body>
+</html>

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CK App - Products</title>
+    <style>
+        /* Giữ CSS tương tự users.html */
+        body { font-family: Arial, sans-serif; margin: 0; background-color: #f0f2f5; }
+        .navbar { background: #1a73e8; padding: 1rem; }
+        .navbar a { color: white; margin-right: 1rem; text-decoration: none; font-size: 1rem; }
+        .navbar a:hover { text-decoration: underline; }
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        h2 { color: #1a73e8; }
+        .add-btn { background: #1a73e8; color: white; padding: 0.75rem 1rem; border: none; border-radius: 4px; cursor: pointer; margin-bottom: 1rem; }
+        .add-btn:hover { background: #1557b0; }
+        table { width: 100%; border-collapse: collapse; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); border-radius: 8px; }
+        th, td { padding: 1rem; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background: #f5f5f5; }
+        .actions button { margin-right: 0.5rem; padding: 0.5rem; border: none; border-radius: 4px; cursor: pointer; }
+        .actions .edit { background: #1a73e8; color: white; }
+        .actions .edit:hover { background: #1557b0; }
+        .actions .delete { background: #d32f2f; color: white; }
+        .actions .delete:hover { background: #b71c1c; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 2rem; border-radius: 8px; width: 100%; max-width: 400px; }
+        .modal-content h3 { margin-top: 0; color: #1a73e8; }
+        .form-group { margin-bottom: 1rem; }
+        label { display: block; margin-bottom: 0.5rem; color: #333; }
+        input, select { width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        input:focus, select:focus { outline: none; border-color: #1a73e8; box-shadow: 0 0 5px rgba(26, 115, 232, 0.3); }
+        .error { color: red; font-size: 0.85rem; margin-top: 0.25rem; display: none; }
+        .modal-buttons button { padding: 0.75rem; border: none; border-radius: 4px; cursor: pointer; margin-right: 0.5rem; }
+        .modal-buttons .save { background: #1a73e8; color: white; }
+        .modal-buttons .save:hover { background: #1557b0; }
+        .modal-buttons .close { background: #ddd; color: #333; }
+        .modal-buttons .close:hover { background: #ccc; }
+        .alert { padding: 0.75rem; margin-bottom: 1rem; border-radius: 4px; display: none; }
+        .alert-success { background: #e6f4ea; color: #2e7d32; }
+        .alert-error { background: #fce4e4; color: #d32f2f; }
+    </style>
+</head>
+<body>
+<div class="navbar">
+    <a href="products.html">Products</a>
+    <a href="orders.html">Orders</a>
+    <a href="users.html">Users</a>
+</div>
+<div class="container">
+    <h2>Product Management</h2>
+    <button class="add-btn" onclick="openProductModal()">Add New Product</button>
+    <button class="add-btn" onclick="openCategoryModal()">Manage Categories</button>
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Image</th>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Available</th>
+            <th>Actions</th>
+        </tr>
+        </thead>
+        <tbody id="productTableBody"></tbody>
+    </table>
+</div>
+
+<!-- Modal cho Product -->
+<div id="productModal" class="modal">
+    <div class="modal-content">
+        <h3 id="productModalTitle">Add New Product</h3>
+        <div id="productModalAlert" class="alert"></div>
+        <div class="form-group">
+            <label for="productName">Product Name</label>
+            <input type="text" id="productName" placeholder="Enter product name" required>
+            <div id="productName-error" class="error"></div>
+        </div>
+        <div class="form-group">
+            <label for="categoryId">Category</label>
+            <select id="categoryId" required></select>
+            <div id="categoryId-error" class="error"></div>
+        </div>
+        <div class="form-group">
+            <label for="imageFile">Image File</label>
+            <input type="file" id="imageFile" accept="image/jpeg,image/png,image/gif">
+            <div id="imageFile-error" class="error"></div>
+        </div>
+        <div class="form-group">
+            <label for="isAvailable">Is Available</label>
+            <input type="checkbox" id="isAvailable">
+        </div>
+        <div class="modal-buttons">
+            <button class="close" onclick="closeProductModal()">Close</button>
+            <button class="save" onclick="saveProduct()">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal cho Category -->
+<div id="categoryModal" class="modal">
+    <div class="modal-content">
+        <h3 id="categoryModalTitle">Add New Category</h3>
+        <div id="categoryModalAlert" class="alert"></div>
+        <div class="form-group">
+            <label for="categoryName">Category Name</label>
+            <input type="text" id="categoryName" placeholder="Enter category name" required>
+            <div id="categoryName-error" class="error"></div>
+        </div>
+        <div class="modal-buttons">
+            <button class="close" onclick="closeCategoryModal()">Close</button>
+            <button class="save" onclick="saveCategory()">Save</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentProductId = null;
+    let currentCategoryId = null;
+
+    async function loadProducts() {
+        try {
+            const response = await fetch('/api/products', {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            if (response.ok) {
+                const products = await response.json();
+                const tableBody = document.getElementById('productTableBody');
+                tableBody.innerHTML = '';
+                products.forEach(product => {
+                    tableBody.innerHTML += `
+                            <tr>
+                                <td>${product.productId}</td>
+                                <td><img src="/api/products/images/${product.imageId}" width="50" onerror="this.src='placeholder.jpg'"></td>
+                                <td>${product.name}</td>
+                                <td>${product.category ? product.category.name : 'N/A'}</td>
+                                <td>${product.isAvailable ? 'Yes' : 'No'}</td>
+                                <td class="actions">
+                                    <button class="edit" onclick="editProduct('${product.productId}')">Edit</button>
+                                    <button class="delete" onclick="deleteProduct('${product.productId}')">Delete</button>
+                                </td>
+                            </tr>
+                        `;
+                });
+            } else {
+                alert('Failed to load products');
+            }
+        } catch (error) {
+            alert('Error loading products');
+        }
+    }
+
+    async function loadCategories() {
+        try {
+            const response = await fetch('/api/products/categories', {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            if (response.ok) {
+                const categories = await response.json();
+                const select = document.getElementById('categoryId');
+                select.innerHTML = '<option value="">Select a category</option>';
+                categories.forEach(category => {
+                    select.innerHTML += `<option value="${category.id}">${category.name}</option>`;
+                });
+            }
+        } catch (error) {
+            alert('Error loading categories');
+        }
+    }
+
+    async function openProductModal(productId = null) {
+        currentProductId = productId;
+        document.getElementById('productModalTitle').textContent = productId ? 'Edit Product' : 'Add New Product';
+        document.getElementById('productName').value = '';
+        document.getElementById('categoryId').value = '';
+        document.getElementById('imageFile').value = '';
+        document.getElementById('isAvailable').checked = false;
+        document.getElementById('productModalAlert').style.display = 'none';
+        document.getElementById('productModal').style.display = 'flex';
+
+        if (productId) {
+            const response = await fetch(`/api/products/${productId}`, {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            if (response.ok) {
+                const product = await response.json();
+                document.getElementById('productName').value = product.name;
+                document.getElementById('categoryId').value = product.category ? product.category.id : '';
+                document.getElementById('isAvailable').checked = product.isAvailable;
+                document.getElementById('imageFile').required = false;
+            }
+        } else {
+            document.getElementById('imageFile').required = true;
+        }
+    }
+
+    function closeProductModal() {
+        document.getElementById('productModal').style.display = 'none';
+    }
+
+    async function saveProduct() {
+        const name = document.getElementById('productName').value;
+        const categoryId = document.getElementById('categoryId').value;
+        const imageFile = document.getElementById('imageFile').files[0];
+        const isAvailable = document.getElementById('isAvailable').checked;
+        const alert = document.getElementById('productModalAlert');
+
+        // Validate
+        let hasError = false;
+        if (!name || name.length < 2) {
+            document.getElementById('productName-error').textContent = 'Product name must be at least 2 characters';
+            document.getElementById('productName-error').style.display = 'block';
+            hasError = true;
+        }
+        if (!categoryId) {
+            document.getElementById('categoryId-error').textContent = 'Please select a category';
+            document.getElementById('categoryId-error').style.display = 'block';
+            hasError = true;
+        }
+        if (!currentProductId && !imageFile) {
+            document.getElementById('imageFile-error').textContent = 'Please upload an image';
+            document.getElementById('imageFile-error').style.display = 'block';
+            hasError = true;
+        }
+        if (hasError) return;
+
+        const formData = new FormData();
+        formData.append('product', JSON.stringify({ name, isAvailable }));
+        formData.append('categoryId', categoryId);
+        if (imageFile) formData.append('imageFile', imageFile);
+
+        try {
+            const url = currentProductId ? `/api/products/${currentProductId}` : '/api/products';
+            const method = currentProductId ? 'PUT' : 'POST';
+            const response = await fetch(url, {
+                method: method,
+                body: formData
+            });
+
+            if (response.ok) {
+                alert.className = 'alert alert-success';
+                alert.textContent = currentProductId ? 'Product updated successfully!' : 'Product created successfully!';
+                alert.style.display = 'block';
+                closeProductModal();
+                loadProducts();
+            } else {
+                const error = await response.json();
+                alert.className = 'alert alert-error';
+                alert.textContent = error.message || 'Operation failed';
+                alert.style.display = 'block';
+            }
+        } catch (error) {
+            alert.className = 'alert alert-error';
+            alert.textContent = 'An error occurred. Please try again.';
+            alert.style.display = 'block';
+        }
+    }
+
+    async function deleteProduct(productId) {
+        if (!confirm('Are you sure you want to delete this product?')) return;
+
+        try {
+            const response = await fetch(`/api/products/${productId}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            if (response.ok) {
+                alert('Product deleted successfully!');
+                loadProducts();
+            } else {
+                alert('Failed to delete product');
+            }
+        } catch (error) {
+            alert('Error deleting product');
+        }
+    }
+
+    async function openCategoryModal(categoryId = null) {
+        currentCategoryId = categoryId;
+        document.getElementById('categoryModalTitle').textContent = categoryId ? 'Edit Category' : 'Add New Category';
+        document.getElementById('categoryName').value = '';
+        document.getElementById('categoryModalAlert').style.display = 'none';
+        document.getElementById('categoryModal').style.display = 'flex';
+
+        if (categoryId) {
+            const response = await fetch(`/api/products/categories/${categoryId}`, {
+                method: 'GET',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            if (response.ok) {
+                const category = await response.json();
+                document.getElementById('categoryName').value = category.name;
+            }
+        }
+    }
+
+    function closeCategoryModal() {
+        document.getElementById('categoryModal').style.display = 'none';
+    }
+
+    async function saveCategory() {
+        const name = document.getElementById('categoryName').value;
+        const alert = document.getElementById('categoryModalAlert');
+
+        if (!name || name.length < 2 || name.length > 100) {
+            document.getElementById('categoryName-error').textContent = 'Category name must be between 2 and 100 characters';
+            document.getElementById('categoryName-error').style.display = 'block';
+            return;
+        }
+
+        try {
+            const url = currentCategoryId ? `/api/products/categories/${currentCategoryId}` : '/api/products/categories';
+            const method = currentCategoryId ? 'PUT' : 'POST';
+            const response = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name })
+            });
+
+            if (response.ok) {
+                alert.className = 'alert alert-success';
+                alert.textContent = currentCategoryId ? 'Category updated successfully!' : 'Category created successfully!';
+                alert.style.display = 'block';
+                closeCategoryModal();
+                loadCategories();
+                loadProducts();
+            } else {
+                const error = await response.json();
+                alert.className = 'alert alert-error';
+                alert.textContent = error.message || 'Operation failed';
+                alert.style.display = 'block';
+            }
+        } catch (error) {
+            alert.className = 'alert alert-error';
+            alert.textContent = 'An error occurred. Please try again.';
+            alert.style.display = 'block';
+        }
+    }
+
+    window.onload = () => {
+        loadProducts();
+        loadCategories();
+    };
+</script>
+</body>
+</html>

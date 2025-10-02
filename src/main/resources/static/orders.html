@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Orders</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4f46e5',
+                    }
+                }
+            }
+        };
+    </script>
+    <link href="/css/styles.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100">
+<nav class="navbar navbar-expand-lg bg-primary text-white">
+    <div class="container-fluid">
+        <a class="navbar-brand text-white" href="/">CK App</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav">
+                <li class="nav-item"><a class="nav-link text-white" href="/products.html">Products</a></li>
+                <li class="nav-item"><a class="nav-link text-white" href="/orders.html">Orders</a></li>
+                <li class="nav-item"><a class="nav-link text-white" href="/users.html">Users</a></li>
+            </ul>
+        </div>
+    </div>
+</nav>
+<div class="container mt-5">
+    <h1 class="text-2xl font-bold mb-4 text-primary">Order List</h1>
+    <div class="table-responsive bg-white rounded shadow p-3">
+        <table class="table table-striped table-bordered align-middle">
+            <thead class="bg-primary text-white">
+            <tr>
+                <th>ID</th>
+                <th>User Email</th>
+                <th>Total Price</th>
+                <th>Created At</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody id="orderTableBody">
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="modal fade" id="statusModal" tabindex="-1" aria-labelledby="statusModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="statusModalLabel">Update Order Status (<span id="modalOrderId"></span>)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="statusForm">
+                    <input type="hidden" id="modalOrderUpdateId">
+                    <div class="mb-3">
+                        <label for="newStatus" class="form-label">New Status</label>
+                        <select id="newStatus" class="form-select">
+                            <option value="PENDING">PENDING</option>
+                            <option value="PREPARING">PREPARING</option>
+                            <option value="DELIVERED">DELIVERED</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="saveStatus">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    const orderTableBody = document.getElementById('orderTableBody');
+    const statusModal = new bootstrap.Modal(document.getElementById('statusModal'));
+    const saveStatusButton = document.getElementById('saveStatus');
+
+    // Utility function to fetch all order details
+    async function fetchOrderDetail(orderId) {
+        const response = await fetch(`/api/orders/${orderId}/detail`);
+        if (!response.ok) {
+            throw new Error(`Failed to fetch detail for Order ${orderId}`);
+        }
+        return response.json();
+    }
+
+    // 1. Load All Orders
+    async function loadOrders() {
+        orderTableBody.innerHTML = '<tr><td colspan="6">Loading orders...</td></tr>';
+        try {
+            const response = await fetch('/api/orders');
+            if (!response.ok) {
+                throw new Error('Failed to fetch orders from API.');
+            }
+            const orders = await response.json();
+            orderTableBody.innerHTML = '';
+
+            if (orders.length === 0) {
+                orderTableBody.innerHTML = '<tr><td colspan="6">No orders found.</td></tr>';
+                return;
+            }
+
+            // Fetch details and render rows
+            for (const order of orders) {
+                let status = 'N/A'; // Default status
+                let userEmail = order.user ? order.user.email : 'Unknown User';
+
+                try {
+                    const detail = await fetchOrderDetail(order.orderId);
+                    status = detail.status;
+                } catch (error) {
+                    console.error(`Error fetching detail for order ${order.orderId}:`, error);
+                }
+
+                const row = `
+                    <tr>
+                        <td>${order.orderId}</td>
+                        <td>${userEmail}</td>
+                        <td>${order.totalPrice.toLocaleString('vi-VN')} VND</td>
+                        <td>${new Date(order.createdAt).toLocaleDateString()}</td>
+                        <td><span class="badge ${getStatusBadge(status)}">${status}</span></td>
+                        <td>
+                            <button class="btn btn-warning btn-sm" onclick="openStatusModal('${order.orderId}', '${status}')">Update Status</button>
+                        </td>
+                    </tr>
+                `;
+                orderTableBody.innerHTML += row;
+            }
+
+        } catch (error) {
+            console.error('Error fetching orders:', error);
+            orderTableBody.innerHTML = '<tr><td colspan="6" class="text-danger">Error loading orders.</td></tr>';
+        }
+    }
+
+    // Utility for status badge color
+    function getStatusBadge(status) {
+        switch (status) {
+            case 'PENDING': return 'bg-secondary';
+            case 'PREPARING': return 'bg-info text-dark';
+            case 'DELIVERED': return 'bg-success';
+            default: return 'bg-dark';
+        }
+    }
+
+    // 2. Open Status Modal
+    function openStatusModal(orderId, currentStatus) {
+        document.getElementById('modalOrderUpdateId').value = orderId;
+        document.getElementById('modalOrderId').textContent = orderId;
+        document.getElementById('newStatus').value = currentStatus;
+        statusModal.show();
+    }
+
+    // 3. Save Status Change
+    saveStatusButton.onclick = async () => {
+        const orderId = document.getElementById('modalOrderUpdateId').value;
+        const newStatus = document.getElementById('newStatus').value;
+
+        try {
+            const response = await fetch(`/api/orders/${orderId}/status?status=${newStatus}`, {
+                method: 'PUT'
+            });
+
+            if (response.ok) {
+                alert(`Order ${orderId} status updated to ${newStatus} successfully!`);
+                statusModal.hide();
+                loadOrders(); // Reload the list
+            } else {
+                const error = await response.json().catch(() => ({ message: 'Operation failed' }));
+                alert(`Failed to update status: ${error.message || 'Unknown error'}`);
+            }
+        } catch (error) {
+            console.error('Error saving status:', error);
+            alert('An error occurred while saving status.');
+        }
+    };
+
+    // Initial load
+    window.onload = loadOrders;
+</script>
+</body>
+</html>
